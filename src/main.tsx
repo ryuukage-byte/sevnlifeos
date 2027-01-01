@@ -1,0 +1,11 @@
+import '@fontsource/zen-kaku-gothic-new/400.css'
+import '@fontsource/zen-kaku-gothic-new/500.css'
+import '@fontsource/zen-kaku-gothic-new/700.css'
+import '@fontsource/shippori-mincho/400.css'
+import '@fontsource/shippori-mincho/600.css'
+import './styles/index.css'
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter } from 'react-router-dom'
+import App from './App'
+import { ToastHost } from './ui'
+createRoot(document.getElementById('root')!).render(<BrowserRouter><ToastHost><App /></ToastHost></BrowserRouter>)

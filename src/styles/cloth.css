@@ -1,0 +1,34 @@
+/* KAIN. Setiap blok waktu memakai .cl + data-domain + data-status (+ data-kind). */
+.cl { --dye: var(--d-deen); --motif: none; --motif-size: 24px 24px; color: var(--on-dye); background-color: var(--dye); background-image: var(--motif); background-size: var(--motif-size); }
+.cl[data-domain='deen'] { --dye: var(--d-deen); --motif-size: 24px 42px; --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='42' fill='none' stroke='white' stroke-opacity='.17'%3E%3Cpath d='M12 0v42M0 7l24 14M24 7L0 21M0 21v21M24 21v21M0 28l12-7 12 7M0 28l12 7 12-7M0 0l12 7L24 0M0 42l12-7 12 7'/%3E%3C/svg%3E"); }
+.cl[data-domain='health'] { --dye: var(--d-health); --motif-size: 28px 48px; --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='48' fill='none' stroke='white' stroke-opacity='.2'%3E%3Cpath d='M14 0v8L0 16v16l14 8v8M14 8l14 8v16l-14 8'/%3E%3C/svg%3E"); }
+.cl[data-domain='knowledge'] { --dye: var(--d-knowledge); --motif-size: 20px 28px; --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='28'%3E%3Cpath d='M0 0l5 6 5-6v14l-5 6-5-6zM10 14l5 6 5-6v14l-5 6-5-6z' fill='white' fill-opacity='.1'/%3E%3C/svg%3E"); }
+.cl[data-domain='career'] { --dye: var(--d-career); --motif-size: 12px 12px; --motif: linear-gradient(90deg, rgb(255 255 255 / .16) 0 1px, transparent 1px 4px, rgb(255 255 255 / .1) 4px 6px, transparent 6px); }
+.cl[data-domain='creation'] { --dye: var(--d-creation); --motif-size: 28px 28px; --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' fill='none' stroke='white' stroke-opacity='.22'%3E%3Ccircle cx='14' cy='14' r='14'/%3E%3Ccircle r='14'/%3E%3Ccircle cx='28' r='14'/%3E%3Ccircle cy='28' r='14'/%3E%3Ccircle cx='28' cy='28' r='14'/%3E%3C/svg%3E"); }
+.cl[data-domain='finance'] { --dye: var(--d-finance); --motif-size: 16px 16px; --motif: conic-gradient(rgb(255 255 255 / .09) 25%, transparent 0 50%, rgb(255 255 255 / .09) 0 75%, transparent 0); }
+.cl[data-domain='social'] { --dye: var(--d-social); --motif-size: 28px 14px; --motif: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' fill='none' stroke='white' stroke-opacity='.2'%3E%3Ccircle cx='14' cy='14' r='13'/%3E%3Ccircle cx='14' cy='14' r='8'/%3E%3Ccircle cx='0' cy='21' r='13'/%3E%3Ccircle cx='28' cy='21' r='13'/%3E%3C/svg%3E"); }
+.cl[data-kind='sleep'] { --dye: var(--d-sleep); --motif: none; }
+
+/* planned: kain belum dicelup, hanya garis jahitan sashiko */
+.cl[data-status='planned'] { background-color: color-mix(in oklab, var(--dye) 16%, var(--raw)); background-image: none; color: var(--ink); outline: 2px dashed var(--dye); outline-offset: -5px; }
+/* missed: dibiarkan polos, garis silang tipis */
+.cl[data-status='missed'] { background-color: var(--raw); background-image: repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in oklab, var(--dye) 30%, transparent) 7px 8px); color: var(--ink2); }
+/* moved: dilipat; tinggal bayangan */
+.cl[data-status='moved'] { background-color: transparent; background-image: none; color: var(--ink2); box-shadow: inset 4px 0 0 var(--dye); }
+/* unplanned: tambalan boro, menonjol keluar tepi kain dengan jahitan benang */
+.cl[data-status='unplanned'] { outline: 2px dashed var(--thread); outline-offset: -5px; }
+/* ukuran kecil: jahitan lebih rapat */
+.cl-sm[data-status] { outline-width: 1px; outline-offset: -1px; }
+.cl:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; z-index: 5 !important; }
+
+/* Lembar kain dasar: tenunan belum dicelup */
+.bolt { background-color: var(--raw); background-image: linear-gradient(rgb(28 39 64 / .035) 1px, transparent 1px), linear-gradient(90deg, rgb(28 39 64 / .035) 1px, transparent 1px); background-size: 3px 3px; }
+/* Ujung kain berjumbai */
+.fringe { height: 10px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 4px); }
+/* Tepi gunting zigzag untuk contoh kain di buku */
+.pinked { mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 0/10px 51% repeat-x, conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 100%/10px 51% repeat-x; }
+
+@keyframes soak { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+.soak { animation: soak .7s cubic-bezier(.3, .7, .2, 1); }
+@keyframes stamp { 0% { transform: scale(1.5) rotate(-14deg); opacity: 0; } 60% { transform: scale(.94) rotate(-7deg); opacity: 1; } 100% { transform: rotate(-7deg); } }
+.stamped { animation: stamp .28s ease-out; }
