@@ -1,0 +1,33 @@
+@import 'tailwindcss';
+@import './cloth.css';
+
+@theme inline {
+  --color-ground: var(--ground); --color-paper: var(--paper); --color-ink: var(--ink); --color-ink2: var(--ink2);
+  --color-line: var(--line); --color-hanko: var(--hanko); --color-ai: var(--ai); --color-pale: var(--pale);
+  --color-deen: var(--d-deen); --color-health: var(--d-health); --color-knowledge: var(--d-knowledge); --color-career: var(--d-career);
+  --color-creation: var(--d-creation); --color-finance: var(--d-finance); --color-social: var(--d-social);
+  --font-sans: 'Zen Kaku Gothic New', 'Hiragino Kaku Gothic ProN', system-ui, sans-serif;
+  --font-serif: 'Shippori Mincho', 'Hiragino Mincho ProN', serif;
+}
+:root {
+  /* Dasar = kamenozoki, celupan indigo paling muda. Kertas washi hanya untuk tulisan. */
+  --ground: #dfe8ea; --pale: #cddadf; --paper: #f3eee3; --ink: #1c2740; --ink2: #4c5a72; --line: #a9bac4;
+  --ai: #2b3a55; --hanko: #b23a48; --on-dye: #f4f6f5; --thread: #f4f6f5; --raw: #eef2f1;
+  --d-deen: #2b3a55; --d-health: #4c6b4a; --d-knowledge: #2f7086; --d-career: #5d566c; --d-creation: #8f6213; --d-finance: #7a4a32; --d-social: #8e4a6b;
+  --d-sleep: #161f33;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --ground: #121a28; --pale: #1e293b; --paper: #1f2634; --ink: #e6ebee; --ink2: #a3b1c0; --line: #3c4a60; --ai: #9db4d6; --hanko: #e0717d; --raw: #1a2434;
+  --d-deen: #47618f; --d-health: #55774f; --d-knowledge: #31788f; --d-career: #706884; --d-creation: #946817; --d-finance: #8f5a3e; --d-social: #9a5377; --d-sleep: #0a0f1a; color-scheme: dark; } }
+:root[data-theme='dark'] { --ground: #121a28; --pale: #1e293b; --paper: #1f2634; --ink: #e6ebee; --ink2: #a3b1c0; --line: #3c4a60; --ai: #9db4d6; --hanko: #e0717d; --raw: #1a2434;
+  --d-deen: #47618f; --d-health: #55774f; --d-knowledge: #31788f; --d-career: #706884; --d-creation: #946817; --d-finance: #8f5a3e; --d-social: #9a5377; --d-sleep: #0a0f1a; color-scheme: dark; }
+
+@layer base {
+  html { background: var(--ground); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 1.55; -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font-variant-numeric: tabular-nums; }
+  h1, h2, h3 { font-weight: 700; line-height: 1.2; text-wrap: balance; }
+  h1 { font-size: 1.75rem; letter-spacing: -0.01em; } h2 { font-size: 1.1875rem; } h3 { font-size: 1rem; }
+  button { cursor: pointer; } button:disabled { cursor: not-allowed; opacity: .5; }
+  :focus-visible { outline: 3px solid var(--ai); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+}
