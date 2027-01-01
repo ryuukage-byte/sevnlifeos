@@ -20,5 +20,7 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,svg}'], maximumFileSizeToCacheInBytes: 4_000_000 },
     }),
   ],
+  // Fon Jepang terdiri dari ratusan potongan kecil; jangan disisipkan ke CSS.
+  build: { assetsInlineLimit: 0 },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
 })

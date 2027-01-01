@@ -37,7 +37,7 @@ export function DayCloth({ blocks, yesterday, prayers, now, startMin = 0, soakin
         const overlap = items.some((o) => o.b !== b && o.from < to && o.to > from && o.to - o.from > to - from)
         const patch = b.status === 'unplanned'
         return (
-          <button key={b.id} onClick={() => onPick(b)} className={`cl absolute overflow-hidden text-left ${soaking === b.id ? 'soak' : ''}`}
+          <button key={b.id} onClick={() => onPick(b)} className={`cl absolute overflow-hidden text-left ${h < 26 ? 'cl-sm' : ''} ${soaking === b.id ? 'soak' : ''}`}
             data-domain={b.domain} data-status={b.status} data-kind={b.kind}
             aria-label={`${b.title}, ${hm(b.start_min)} sampai ${hm(b.end_min)}, ${STATUS_LABEL[b.status]}`}
             style={{ top: from * PX, height: Math.max(h - 1, 12), left: overlap ? '38%' : 0, right: patch ? -10 : 0, zIndex: overlap || patch ? 2 : 1, rotate: patch ? '-0.6deg' : undefined }}>

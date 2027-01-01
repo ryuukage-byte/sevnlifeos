@@ -5,7 +5,8 @@ import { add, all, between, getSettings, patch, remove, restore } from '@/lib/db
 import { moveBlock, setStatus, taskOf, unanswered } from '@/lib/blocks'
 import { addDays, dayName, dur, fromTimeInput, hm, longDate, nowMin, range, shortDate, today as getToday, toTimeInput, weekStart } from '@/lib/dates'
 import { prayersFor, type Prayer } from '@/lib/prayer'
-import { stitchDay } from '@/lib/scheduler'
+import { stitchDay, type StitchResult } from '@/lib/scheduler'
+import { StitchReport } from './plan/StitchReport'
 import { loadDemo } from '@/lib/demo'
 import { domain, money } from '@/lib/domains'
 import type { DomainId, ScheduleBlock } from '@/lib/types'
@@ -28,6 +29,7 @@ export default function Today() {
   const [soaking, setSoaking] = useState<string | null>(null)
   const [whole, setWhole] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [report, setReport] = useState<{ date: string; r: StitchResult } | null>(null)
   useEffect(() => { document.title = 'Hari ini | SevnSoul' }, [])
 
   const on = (d: string) => (week ?? []).filter((b) => b.date === d)
@@ -54,7 +56,7 @@ export default function Today() {
     setBusy(true)
     try {
       const r = await stitchDay(date)
-      toast(r.added ? `${r.added} kegiatan dijahit ke hari ini${r.unplaced.length ? `, ${r.unplaced.length} tidak muat` : ''}` : r.unplaced.length ? `${r.unplaced.length} kegiatan tidak muat di hari ini` : 'Tidak ada yang perlu ditambahkan')
+      setReport({ date, r })
     } finally { setBusy(false) }
   }
   const prayed = async (p: Prayer) => {
@@ -105,6 +107,7 @@ export default function Today() {
             {isToday && start > 0 && <Btn tone="text" onClick={() => setWhole(true)}>Lihat sejak 00.00</Btn>}
             {isToday && whole && <Btn tone="text" onClick={() => setWhole(false)}>Mulai dari sekarang</Btn>}
           </div>
+          {report?.date === date && <StitchReport r={report.r} />}
           <div className="pt-3"><DayCloth blocks={blocks} yesterday={yesterday} prayers={prayers} now={isToday ? clock.m : undefined} startMin={start} soaking={soaking} onPick={setPicked} onPickPrayer={prayed} onEmpty={setAdding} /></div>
           <Legend />
         </div>

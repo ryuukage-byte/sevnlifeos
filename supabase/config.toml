@@ -1,0 +1,17 @@
+# Konfigurasi lokal Supabase CLI. Untuk proyek di awan, daftar skema di bawah harus diisi juga di
+# Dashboard > Project Settings > Data API > Exposed schemas (lihat docs/DATABASE.md).
+project_id = "sevnlifeos"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public", "core", "planning", "journal", "learning", "tracking", "finance", "health", "analytics", "integration"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[functions.ai]
+# Gateway hanya mengenal JWT bertanda tangan lama. Fungsi memeriksa sendiri pengguna lewat Auth pada setiap permintaan.
+verify_jwt = false
+import_map = "./functions/ai/deno.json"

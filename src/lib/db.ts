@@ -68,7 +68,9 @@ export async function add<K extends TableName>(k: K, row: New<Rows[K]>): Promise
 }
 export async function patch<K extends TableName>(k: K, id: string, changes: Partial<Rows[K]>) {
   await db.transaction('rw', [db.table(k), db.outbox], async () => {
-    await db.table(k).update(id, { ...changes, updated_at: now() }); await queue(k, id)
+    // Jam perangkat bisa mundur: updated_at harus selalu maju supaya suntingan tidak kalah oleh versi lama.
+    const prev = Date.parse((await db.table(k).get(id))?.updated_at ?? '') || 0
+    await db.table(k).update(id, { ...changes, updated_at: new Date(Math.max(Date.now(), prev + 1)).toISOString() }); await queue(k, id)
   })
 }
 /** Hapus lunak: baris tetap ada supaya penghapusan ikut tersinkron. */
