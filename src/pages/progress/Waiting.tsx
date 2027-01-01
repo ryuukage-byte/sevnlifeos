@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { HealthLog, LearningSession } from '@/lib/types'
 import { all, patch } from '@/lib/db'
+import { ofEntries } from '@/lib/journal/store'
 import { dur, shortDate } from '@/lib/dates'
 import { Btn, Hanko, OriginText, Scrap, Section, useToast } from '@/ui'
 
@@ -10,7 +11,7 @@ import { Btn, Hanko, OriginText, Scrap, Section, useToast } from '@/ui'
 export function Waiting() {
   const d = useLiveQuery(async () => {
     const wait = <R extends { verification: string; date: string }>(r: R[]) => r.filter((x) => x.verification === 'pending').sort((a, b) => b.date.localeCompare(a.date))
-    return { learning: wait(await all('learning')), health: wait(await all('health')), money: wait(await all('transactions')).length, insights: wait(await all('insights')).length }
+    return { learning: wait(await all('learning')), health: wait(await all('health')), money: wait(await all('transactions')).length, insights: wait(ofEntries(await all('insights'), await all('entries'))).length }
   })
   if (!d) return null
   const n = d.learning.length + d.health.length

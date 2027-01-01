@@ -6,6 +6,7 @@ import { CATEGORIES, INCOME_CATEGORIES, INSIGHTS, money } from '@/lib/domains'
 import { questionsFor } from '@/lib/journal/compile'
 import { guessCategory, looksIncome } from '@/lib/journal/extract'
 import { answer, approve, findTwins, reject, targetOf, unapprove, unreject, type InsightEdit, type MoneyChoice, type Twin } from '@/lib/journal/store'
+import { parseAmount } from '@/lib/finance'
 import type { Currency, DailyEntry, InsightKind, JournalInsight } from '@/lib/types'
 import { Btn, Field, Hanko, OriginText, Scrap, Section, Select, Sheet, useToast } from '@/ui'
 
@@ -48,6 +49,7 @@ export function Insights({ insights, entries }: { insights: JournalInsight[]; en
   )
 }
 
+/** Menit. Nominal uang dibaca parseAmount, karena "15.000" adalah lima belas ribu. */
 const num = (s: string) => { const n = Number(s.replace(',', '.')); return s.trim() && Number.isFinite(n) && n > 0 ? n : null }
 function InsightSheet({ i, onClose, onDone }: { i: JournalInsight; onClose: () => void; onDone: (i: JournalInsight) => void }) {
   const toast = useToast()
@@ -57,7 +59,7 @@ function InsightSheet({ i, onClose, onDone }: { i: JournalInsight; onClose: () =
   const [flow, setFlow] = useState<MoneyChoice['kind']>(income ? 'income' : 'expense'), [cat, setCat] = useState<string>(income ? (/gaji|給料/i.test(i.evidence) ? 'Gaji' : 'Lainnya') : guessCategory(i.evidence)), [merchant, setMerchant] = useState(''), [date, setDate] = useState(yesterday ? addDays(i.date, -1) : i.date)
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
   const fin = kind === 'finance', timed = ['sleep', 'activity', 'learning', 'work', 'spiritual', 'social'].includes(kind)
-  const edit: InsightEdit = { title: title.trim() || i.title, kind, amount: fin ? num(amount) : null, currency: fin ? ((currency || null) as Currency | null) : null, duration_min: timed ? num(len) && Math.round(num(len)!) : null }
+  const edit: InsightEdit = { title: title.trim() || i.title, kind, amount: fin ? parseAmount(amount, (currency || 'USD') as Currency) || null : null, currency: fin ? ((currency || null) as Currency | null) : null, duration_min: timed ? num(len) && Math.round(num(len)!) : null }
   const pay: MoneyChoice | undefined = fin ? { kind: flow, category: cat, merchant, date } : undefined
   const probe = JSON.stringify([edit, pay])
   const twins = useLiveQuery(async (): Promise<Twin[]> => findTwins({ ...i, ...edit }, pay ?? null), [probe]) ?? []

@@ -7,6 +7,7 @@ import type { DomainId } from '@/lib/types'
 import { elapsedDays, goalProgress, habitUse, learning, periodOf, plannedVsLived, shiftAndLearning, sleep, sleepAndLearning, social, sources, workouts, writing, type PeriodKind } from '@/lib/analytics'
 import { factSummary } from '@/lib/analytics/summary'
 import { report } from '@/lib/finance'
+import { ofEntries } from '@/lib/journal/store'
 import { Choice, Stepper } from '../money/bits'
 
 const KINDS: [string, PeriodKind, string][] = [['minggu', 'week', 'Minggu'], ['bulan', 'month', 'Bulan'], ['triwulan', 'quarter', 'Triwulan']]
@@ -28,10 +29,11 @@ function useToday() {
 /** Semua yang dibutuhkan halaman progres untuk satu periode, sudah dihitung. */
 export function useFacts(p: { from: string; to: string }, now: string) {
   return useLiveQuery(async () => {
-    const [blocks, learn, health, txs, entries, journals, insights, habits, logs, goals, milestones, reviews, settings] = await Promise.all([
+    const [blocks, learn, health, txs, entries, journals, read, habits, logs, goals, milestones, reviews, settings] = await Promise.all([
       between('blocks', addDays(p.from, -1), p.to), between('learning', p.from, p.to), between('health', p.from, p.to), between('transactions', p.from, p.to), between('entries', p.from, p.to), between('journals', p.from, p.to), between('insights', p.from, p.to),
       all('habits'), all('habit_logs'), all('goals'), all('milestones'), all('reviews'), getSettings()])
     const first = (await Promise.all((['blocks', 'learning', 'health', 'transactions', 'entries', 'habit_logs'] as const).map((k) => table(k).orderBy('date').filter((r) => !r.deleted_at).first()))).flatMap((r) => (r ? [r.date] : [])).sort()[0] ?? ''
+    const insights = ofEntries(read, entries)
     const days = elapsedDays(p, now, first), target = settings.sleep_target_min
     const f = {
       days, first, blocks, settings, entries, journals, insights, txs, milestones, reviews, learnRows: learn,

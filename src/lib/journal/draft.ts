@@ -6,7 +6,7 @@ const KEY = 'sevlife:draf-jurnal'
 export function loadDraft(): Draft | null { try { const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return d && typeof d.text === 'string' && typeof d.id === 'string' ? d : null } catch { return null } }
 /** false = penyimpanan penuh atau diblokir; pemanggil wajib memberi tahu. */
 export function saveDraft(d: Draft): boolean { try { localStorage.setItem(KEY, JSON.stringify(d)); return true } catch { return false } }
-export function clearDraft() { try { localStorage.removeItem(KEY) } catch { /* tidak apa-apa */ } void db.meta.delete(KEY).catch(() => {}) }
+export async function clearDraft() { try { localStorage.removeItem(KEY) } catch { /* tidak apa-apa */ } await db.meta.delete(KEY).catch(() => {}) }
 export const loadFiles = async (): Promise<DraftFile[]> => { try { return ((await db.meta.get(KEY))?.value as DraftFile[]) ?? [] } catch { return [] } }
 export const saveFiles = async (f: DraftFile[]) => { try { if (f.length) await db.meta.put({ key: KEY, value: f }); else await db.meta.delete(KEY); return true } catch { return false } }
 

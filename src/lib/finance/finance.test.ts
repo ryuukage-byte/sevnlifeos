@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, all } from '../db'
 import type { Account, Budget, Transaction } from '../types'
 import { balances, budgetUse, comparePeriods, filterTx, groupKey, monthlyNeeded, parseAmount, possibleDoubles, report, totalPerCurrency } from './index'
-import { deleteTx, dismissDoubles, dismissedDoubles, saveExchange, saveTx, type TxDraft } from './store'
+import { deleteTx, dismissDoubles, dismissedDoubles, pairOf, saveExchange, saveTx, type TxDraft } from './store'
 
 let n = 0
 const base = { created_at: '', updated_at: '', deleted_at: null, is_demo: false }
@@ -13,6 +13,7 @@ const acc = (id: string, currency: Account['currency'], opening_balance = 0): Ac
 describe('parseAmount', () => {
   it('membaca pemisah ribuan', () => { expect(parseAmount('1.250', 'JPY')).toBe(1250); expect(parseAmount('¥ 1,250', 'JPY')).toBe(1250); expect(parseAmount('1.250.000', 'IDR')).toBe(1250000); expect(parseAmount('1.250,00', 'IDR')).toBe(1250) })
   it('membaca sen dolar', () => { expect(parseAmount('12.5', 'USD')).toBe(12.5); expect(parseAmount('1,250.75', 'USD')).toBe(1250.75) })
+  it('membaca singkatan ribu dan juta', () => { expect(parseAmount('15rb', 'IDR')).toBe(15000); expect(parseAmount('1,5 juta', 'IDR')).toBe(1500000); expect(parseAmount('2k', 'JPY')).toBe(2000); expect(parseAmount('850 yen', 'JPY')).toBe(850) })
   it('menolak yang kosong', () => { expect(parseAmount('', 'JPY')).toBeNull(); expect(parseAmount('abc', 'JPY')).toBeNull() })
 })
 describe('saldo', () => {
@@ -74,4 +75,16 @@ describe('penyimpanan', () => {
     expect(b.map((x) => x.balance)).toEqual([10000, 1050000]); await deleteTx(a); expect(await all('transactions')).toHaveLength(0)
   })
   it('mengingat jawaban "memang beda"', async () => { await dismissDoubles(['b', 'a']); expect(await dismissedDoubles()).toEqual(new Set(['a|b'])) })
+})
+
+describe('pasangan pindah mata uang', () => {
+  it('tetap ketemu setelah satu sisi datang dari server dengan bentuk waktu lain', async () => {
+    await Promise.all(db.tables.map((t) => t.clear()))
+    const d: TxDraft = { date: '2026-05-10', kind: 'transfer', amount: 10000, currency: 'JPY', category: 'Pindah', merchant: '', note: '', account_id: 'a', to_account_id: 'b', receipt_id: null, source_app: 'lifeos', origin: 'user', verification: 'verified' }
+    const [a, b] = await saveExchange(d, 1000000, 'IDR')
+    await db.table('transactions').update(a.id, { created_at: a.created_at.replace('Z', '+00:00') })
+    const fresh = (await all('transactions')).find((t) => t.id === a.id)!
+    expect((await pairOf(fresh))?.id).toBe(b.id)
+    await deleteTx(fresh); expect(await all('transactions')).toEqual([])
+  })
 })

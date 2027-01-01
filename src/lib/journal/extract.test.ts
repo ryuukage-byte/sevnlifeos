@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { amounts, durations, extractLocal, guessCategory, looksIncome, wordNumber } from './extract'
+import { amounts, durations, extractLocal, groundMoney, guessCategory, looksIncome, wordNumber } from './extract'
 
 const amt = (s: string) => amounts(s).map((a) => [a.amount, a.currency])
 const mins = (s: string) => durations(s).map((d) => d.min)
@@ -56,4 +56,12 @@ it('bukti selalu potongan persis, teks biasa tidak menghasilkan apa pun', () => 
   const t = 'Hari ini capek tapi senang. Ada penghuni yang biasanya diam, tiba tiba nyanyi waktu makan siang. Aku ikut tepuk tangan. Pulangnya beli onigiri dan teh 380 yen.'
   const r = extractLocal(t); expect(r.insights.map((i) => i.kind).sort()).toEqual(['finance', 'reflection', 'work']); for (const i of r.insights) expect(t.includes(i.evidence)).toBe(true)
   expect(extractLocal('Langit sore warnanya jingga. Angin pelan.')).toEqual({ insights: [], questions: [] }); expect(extractLocal('')).toEqual({ insights: [], questions: [] })
+})
+
+describe('uang dari AI', () => {
+  const g = (evidence: string, amount: number, currency: 'JPY' | 'IDR' | 'USD') => { const d = groundMoney({ evidence, amount, currency }); return [d.amount, d.currency] }
+  it('nominal dan mata uang yang tidak tertulis dikosongkan', () => {
+    expect(g('beli teh 1.380 yen', 1380, 'JPY')).toEqual([1380, 'JPY']); expect(g('kirim 1,5 juta rupiah', 1500000, 'IDR')).toEqual([1500000, 'IDR'])
+    expect(g('beli teh di konbini', 380, 'JPY')).toEqual([null, null]); expect(g('bayar 4500', 4500, 'JPY')).toEqual([4500, null])
+  })
 })

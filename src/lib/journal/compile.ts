@@ -1,10 +1,11 @@
 import type { Currency, DailyEntry, DailyJournal, JournalInsight, ScheduleBlock, WritingFeedback } from '../types'
 import { money } from '../domains'
 import { dur, hm } from '../dates'
+import { unanswered } from '../blocks'
 import { extractLocal } from './extract'
 import { cap, sentences } from './text'
 
-export interface DayData { date: string; entries: DailyEntry[]; feedback: WritingFeedback[]; insights: JournalInsight[]; blocks: ScheduleBlock[] }
+export interface DayData { date: string; entries: DailyEntry[]; feedback: WritingFeedback[]; insights: JournalInsight[]; blocks: ScheduleBlock[]; /** saat dibaca; rencana yang belum lewat tidak ditanyakan */ asOf?: { today: string; min: number } }
 export type Story = Pick<DailyJournal, 'narrative' | 'key_events' | 'reflections' | 'open_questions'>
 
 const byTime = <R extends { at_min: number; created_at: string }>(a: R, b: R) => a.at_min - b.at_min || a.created_at.localeCompare(b.created_at)
@@ -39,7 +40,8 @@ export function compileLocal(d: DayData): Story {
 /** Yang belum terjawab: bacaan yang ragu dan rencana tanpa kabar. */
 export function openQuestions(d: DayData): string[] {
   const fromText = d.entries.flatMap((e) => questionsFor(e, d.insights).map((q) => q.text))
-  const plans = d.blocks.filter((b) => b.status === 'planned' && b.kind !== 'commute').map((b) => `${b.title} pukul ${hm(b.start_min)}: dijalani atau tidak?`)
+  const past = d.asOf ? unanswered(d.blocks, d.asOf.today, d.asOf.min) : d.blocks.filter((b) => b.status === 'planned')
+  const plans = past.filter((b) => b.kind !== 'commute').sort((a, b) => a.start_min - b.start_min).map((b) => `${b.title} pukul ${hm(b.start_min)}: dijalani atau tidak?`)
   return [...fromText, ...plans].slice(0, 8)
 }
 /** Pertanyaan untuk satu catatan. Hilang setelah dijawab (ada hasil baca dengan bukti yang sama, diterima ataupun ditolak). */

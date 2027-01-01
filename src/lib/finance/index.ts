@@ -9,10 +9,15 @@ export const counted = (t: { verification: string }) => t.verification === 'veri
 export type ByCurrency = Partial<Record<Currency, number>>
 const plus = (m: ByCurrency, c: Currency, n: number) => { m[c] = (m[c] ?? 0) + n }
 
-/** "1.250", "1,250", "¥1 250" → 1250. Di USD, pemisah terakhir dengan 1–2 angka di belakangnya dibaca sebagai sen. */
+/** "1.250", "1,250", "¥1 250" → 1250; "15rb" → 15000; "1,5 jt" → 1500000. Di USD, pemisah terakhir dengan 1–2 angka di belakangnya dibaca sebagai sen. */
 export function parseAmount(s: string, c: Currency): number | null {
   const t = s.replace(/[^\d.,]/g, '')
   if (!/\d/.test(t)) return null
+  const big = /\d\s*(rb|ribu|k|jt|juta)(?!\p{L})/iu.exec(s)
+  if (big) {
+    const d = /^(.*)[.,](\d{1,2})$/.exec(t), n = Number(`${(d ? d[1] : t).replace(/[.,]/g, '') || '0'}.${d ? d[2] : '0'}`)
+    return Number.isFinite(n) ? Math.round(n * (/^j/i.test(big[1]) ? 1e6 : 1e3) * 100) / 100 : null
+  }
   // Yen dan rupiah tidak memakai pecahan: "1.250" selalu seribu dua ratus lima puluh, "1.250,00" membuang ekornya.
   const dec = /^(.*)[.,](\d{1,2})$/.exec(t)
   const whole = (dec ? dec[1] : t).replace(/[.,]/g, '') || '0'

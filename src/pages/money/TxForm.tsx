@@ -15,7 +15,7 @@ export function startValue(m: MoneyData, kind: Transaction['kind'] = 'expense', 
   return { kind, amount: '', currency: acc?.currency ?? m.cur, category: kind === 'income' ? 'Gaji' : kind === 'transfer' ? 'Pindah' : last?.category ?? 'Makan', merchant: '', note: '', account: acc?.id ?? '', to: '', received: '', date: today() }
 }
 /** Ubah isian menjadi transaksi. string = alasan belum bisa disimpan. */
-export function toDraft(v: FormValue, m: MoneyData, from: Pick<TxDraft, 'origin' | 'receipt_id' | 'source_app'>): TxDraft | string {
+export function toDraft(v: FormValue, m: MoneyData, from: Pick<TxDraft, 'origin' | 'receipt_id' | 'source_app'>, editing = false): TxDraft | string {
   const amount = parseAmount(v.amount, v.currency)
   if (!amount) return 'Isi nominalnya dulu.'
   if (!v.date) return 'Pilih tanggalnya.'
@@ -23,7 +23,7 @@ export function toDraft(v: FormValue, m: MoneyData, from: Pick<TxDraft, 'origin'
     if (!v.account && !v.to) return 'Pilih rekening asal dan tujuan.'
     if (v.account === v.to) return 'Rekening asal dan tujuan harus berbeda.'
     const to = m.accounts.find((a) => a.id === v.to)
-    if (v.account && to && to.currency !== v.currency && !parseAmount(v.received, to.currency)) return `Isi jumlah ${to.currency} yang diterima.`
+    if (!editing && v.account && to && to.currency !== v.currency && !parseAmount(v.received, to.currency)) return `Isi jumlah ${to.currency} yang diterima.`
   }
   return { ...from, date: v.date, kind: v.kind, amount, currency: v.currency, category: v.kind === 'transfer' ? 'Pindah' : v.category, merchant: v.merchant.trim(), note: v.note.trim(), account_id: v.account || null, to_account_id: v.kind === 'transfer' ? v.to || null : null, verification: 'verified' }
 }
@@ -53,6 +53,11 @@ export function TxFields({ v, set, m, editing, receipt }: { v: FormValue; set: (
   </>
 }
 
+/** Ketikan disimpan apa adanya; kalau ditulis ulang dari angkanya, "12.50" dolar berubah jadi 1250. */
+function ItemAmount({ value, currency, onChange }: { value: number | null; currency: Currency; onChange: (n: number | null) => void }) {
+  const [text, setText] = useState(value === null ? '' : String(value)), shown = parseAmount(text, currency) === value ? text : value === null ? '' : String(value)
+  return <Field label="Jumlah" inputMode="decimal" value={shown} onChange={(e) => { setText(e.target.value); onChange(parseAmount(e.target.value, currency)) }} />
+}
 /** Rincian barang dalam satu transaksi. */
 export function ItemsEditor({ items, set, total, currency }: { items: ItemDraft[]; set: (i: ItemDraft[]) => void; total: number | null; currency: Currency }) {
   const edit = (i: number, p: Partial<ItemDraft>) => set(items.map((x, j) => (j === i ? { ...x, ...p } : x)))
@@ -61,7 +66,7 @@ export function ItemsEditor({ items, set, total, currency }: { items: ItemDraft[
     {items.map((it, i) => <div key={it.id ?? i} className="grid grid-cols-[1fr_3rem_5.5rem_2.75rem] items-end gap-x-3">
       <Field label={`Barang ${i + 1}`} value={it.name} onChange={(e) => edit(i, { name: e.target.value, name_source: 'user' })} />
       <Field label="Qty" inputMode="numeric" value={it.qty || ''} onChange={(e) => edit(i, { qty: Number(e.target.value.replace(/\D/g, '')) })} />
-      <Field label="Jumlah" inputMode="decimal" value={it.amount ?? ''} onChange={(e) => edit(i, { amount: parseAmount(e.target.value, currency) })} />
+      <ItemAmount value={it.amount} currency={currency} onChange={(amount) => edit(i, { amount })} />
       <button type="button" aria-label={`Hapus barang ${i + 1}`} className="mb-4 h-11 text-xl text-ink2" onClick={() => set(items.filter((_, j) => j !== i))}>×</button>
     </div>)}
     {Math.abs(diff) > 0.005 && <p className="mb-2 text-[14px]">Jumlah barang {money(sum, currency)}, {diff > 0 ? `kurang ${money(diff, currency)} dari` : `lebih ${money(-diff, currency)} dari`} totalnya. Bisa jadi pajak atau potongan; kamu tetap boleh menyimpan.</p>}
@@ -73,11 +78,12 @@ export function ItemsEditor({ items, set, total, currency }: { items: ItemDraft[
 export function useSave(m: MoneyData, onDone: (t: Transaction) => void) {
   const [like, setLike] = useState<Transaction[]>([]), [error, setError] = useState(''), [busy, run] = useBusy()
   const save = (v: FormValue, items: ItemDraft[], from: Pick<TxDraft, 'origin' | 'receipt_id' | 'source_app'>, o: { id?: string; force?: boolean } = {}) => run(async () => {
-    const d = toDraft(v, m, from)
+    const d = toDraft(v, m, from, !!o.id)
     if (typeof d === 'string') { setError(d); return }
     setError('')
-    if (!o.force) { const found = (await duplicatesOf(d, o.id)).filter((t) => t.verification !== 'rejected'); if (found.length) { setLike(found); return } }
     const to = m.accounts.find((a) => a.id === d.to_account_id)
+    if (o.id && d.account_id && to && to.currency !== d.currency) { setError('Pindah beda mata uang dicatat sebagai dua baris. Hapus catatan ini, lalu catat ulang lewat Pindahkan uang.'); return }
+    if (!o.force) { const found = (await duplicatesOf(d, o.id)).filter((t) => t.verification !== 'rejected'); if (found.length) { setLike(found); return } }
     try {
       if (!o.id && d.kind === 'transfer' && d.account_id && to && to.currency !== d.currency) onDone((await saveExchange(d, parseAmount(v.received, to.currency)!, to.currency))[0])
       else onDone(await saveTx(d, items.filter((i) => i.name.trim()).map((i) => ({ ...i, name: i.name.trim(), qty: i.qty || 1 })), o.id))

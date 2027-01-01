@@ -14,7 +14,8 @@ const split = (k: TableName) => TABLES[k].split('.') as [string, string]
 /** Lampiran: unggah blob ke bucket privat `private/<user_id>/…`, kirim path-nya saja. */
 async function prepare(k: TableName, row: Record<string, unknown>, userId: string) {
   const { blob, ...rest } = row
-  if (blob instanceof Blob && !rest.storage_path && supabase) {
+  // Path milik akun lain (cadangan dipulihkan ke akun baru) tidak bisa dibuka, jadi diunggah ulang.
+  if (blob instanceof Blob && !String(rest.storage_path ?? '').startsWith(`${userId}/`) && supabase) {
     const path = `${userId}/${k}/${row.id}`
     const { error } = await supabase.storage.from('private').upload(path, blob, { upsert: true, contentType: blob.type })
     if (error) throw error

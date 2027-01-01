@@ -68,6 +68,13 @@ export function amounts(text: string): Amount[] {
   return out.filter((a) => a.amount > 0).map((a) => ({ ...a, amount: Math.round(a.amount * 100) / 100 }))
 }
 
+const SIGN: Record<Currency, RegExp> = { JPY: /yen|円|¥|￥|jpy/i, IDR: /rupiah|(?<!\p{L})rp|idr/iu, USD: /dolar|dollar|usd|\$/i }
+/** Nominal dan mata uang dari AI hanya dipakai bila memang tertulis di kutipannya. Sisanya dikosongkan supaya pengguna yang mengisi. */
+export function groundMoney<D extends { evidence: string; amount: number | null; currency: Currency | null }>(d: D): D {
+  const seen = [...amounts(d.evidence).map((a) => a.amount), ...[...d.evidence.matchAll(new RegExp(DIGITS, 'gu'))].map((m) => parseNumber(m[0]))]
+  const amount = d.amount !== null && seen.includes(d.amount) ? d.amount : null
+  return { ...d, amount, currency: d.currency && SIGN[d.currency].test(d.evidence) ? d.currency : null }
+}
 export interface Duration extends Span { min: number }
 const SMALL = '(?:satu|dua|tiga|empat|lima|enam|tujuh|delapan|sembilan|sepuluh|sebelas|belas|puluh)'
 const QTY = `\\d+(?:[.,]\\d+)?|${SMALL}(?:\\s+${SMALL})*`

@@ -4,6 +4,7 @@ import { db, getSettings, saveSettings, TABLES } from '@/lib/db'
 import { clearDemo, hasDemo, loadDemo } from '@/lib/demo'
 import { fromTimeInput, hm, today, toTimeInput } from '@/lib/dates'
 import { prayersFor } from '@/lib/prayer'
+import { clearDraft } from '@/lib/journal/draft'
 import { supabase } from '@/lib/supabase'
 import { syncNow } from '@/lib/sync'
 import type { UserSettings } from '@/lib/types'
@@ -14,7 +15,7 @@ const CITIES: [string, number, number, string][] = [['Shizuoka', 34.9756, 138.38
 export default function Settings() {
   const s = useLiveQuery(getSettings), demo = useLiveQuery(hasDemo), waiting = useLiveQuery(() => db.outbox.count()), last = useLiveQuery(() => db.meta.get('last_sync'))
   const toast = useToast()
-  const [wipe, setWipe] = useState(false)
+  const [wipe, setWipe] = useState(false), [undemo, setUndemo] = useState(false)
   if (!s) return null
   const set = (c: Partial<UserSettings>) => void saveSettings(c)
   const exportAll = async () => {
@@ -26,14 +27,20 @@ export default function Settings() {
   }
   const importAll = async (file: File) => {
     try {
-      const data = JSON.parse(await file.text())
-      if (data._app !== 'sevnlifeos') throw new Error('Ini bukan cadangan Life OS. Untuk cadangan SevnTracker, buka Aplikasi.')
+      let data: Record<string, any>
+      try { data = JSON.parse(await file.text()) } catch { throw new Error('Berkas ini tidak bisa dibaca. Pastikan unduhannya selesai.') }
+      if (data?._app !== 'sevnlifeos') throw new Error('Ini bukan cadangan Life OS. Untuk cadangan SevnTracker, buka Aplikasi.')
+      const rows: [string, any][] = []
+      for (const k of Object.keys(TABLES)) for (const r of data[k] ?? []) rows.push([k, typeof r.blob === 'string' ? { ...r, blob: await (await fetch(r.blob)).blob() } : r])
       let n = 0
-      for (const k of Object.keys(TABLES)) for (const r of data[k] ?? []) {
-        const row = typeof r.blob === 'string' ? { ...r, blob: await (await fetch(r.blob)).blob() } : r
-        const cur = await db.table(k).get(row.id)
-        if (!cur || cur.updated_at < row.updated_at) { await db.table(k).put(row); await db.outbox.put({ key: `${k}:${row.id}`, table: k as never, row_id: row.id, queued_at: new Date().toISOString(), tries: 0, error: '' }); n++ }
-      }
+      // Satu transaksi: berkas yang rusak di tengah tidak meninggalkan data setengah pulih.
+      await db.transaction('rw', [...Object.keys(TABLES).map((k) => db.table(k)), db.outbox], async () => {
+        for (const [k, row] of rows) {
+          const cur = await db.table(k).get(row.id)
+          if (cur && Date.parse(cur.updated_at) >= Date.parse(row.updated_at)) continue
+          await db.table(k).put(row); await db.outbox.put({ key: `${k}:${row.id}`, table: k as never, row_id: row.id, queued_at: new Date().toISOString(), tries: 0, error: '' }); n++
+        }
+      })
       toast(`${n} baris dipulihkan`)
     } catch (e) { toast((e as Error).message) }
   }
@@ -55,9 +62,9 @@ export default function Settings() {
       <Section title="Tidur">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Jam tidur biasa" type="time" value={toTimeInput(s.default_bedtime_min)} onChange={(e) => e.target.value && set({ default_bedtime_min: fromTimeInput(e.target.value) })} />
-          <Field label="Lama tidur, jam" type="number" min={4} max={12} step={0.5} value={s.sleep_target_min / 60} onChange={(e) => Number(e.target.value) >= 4 && set({ sleep_target_min: Number(e.target.value) * 60 })} />
+          <Field label="Lama tidur, jam" type="number" min={4} max={12} step={0.5} defaultValue={s.sleep_target_min / 60} hint="Antara 4 dan 12 jam." onChange={(e) => { const n = Number(e.target.value); if (n >= 4 && n <= 12) set({ sleep_target_min: Math.round(n * 60) }) }} onBlur={(e) => { const n = Number(e.target.value); if (!(n >= 4 && n <= 12)) e.target.value = String(s.sleep_target_min / 60) }} />
         </div>
-        <p className="text-[14px] text-ink2">Penyusun jadwal tidak memotong waktu ini. Setelah shift malam, tidurnya digeser ke pagi.</p>
+        <p className="text-[14px] text-ink2">Waktu ini dijaga dari tugas dan rutinitas. Kalau jadwal kerja membuatnya tidak muat, tidurnya dipendekkan dan kamu diberi tahu. Setelah shift malam, tidurnya digeser ke pagi.</p>
       </Section>
       <Section title="Tampilan dan uang">
         <div className="grid grid-cols-2 gap-4">
@@ -73,13 +80,17 @@ export default function Settings() {
         <div className="flex flex-wrap items-center gap-3">
           <Btn tone="line" onClick={exportAll}>Unduh cadangan</Btn>
           <label className="inline-grid min-h-11 cursor-pointer place-items-center border-2 border-ink px-5 text-[15px] font-bold focus-within:outline-3 focus-within:outline-offset-2">Pulihkan cadangan<input type="file" accept=".json,application/json" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importAll(f); e.target.value = '' }} /></label>
-          {demo ? <Btn tone="line" onClick={async () => { await clearDemo(); toast('Data contoh dihapus') }}>Hapus data contoh</Btn> : <Btn tone="text" onClick={async () => { await loadDemo(); toast('Data contoh dimuat') }}>Muat data contoh</Btn>}
+          {demo ? <Btn tone="line" onClick={() => setUndemo(true)}>Hapus data contoh</Btn> : <Btn tone="text" onClick={async () => { await loadDemo(); toast('Data contoh dimuat') }}>Muat data contoh</Btn>}
         </div>
         <div className="mt-8"><Btn tone="danger" onClick={() => setWipe(true)}>Hapus semua data di perangkat ini</Btn></div>
       </Section>
+      <Sheet open={undemo} onClose={() => setUndemo(false)} title="Hapus data contoh?">
+        <p className="mb-5">Semua baris contoh hilang permanen, termasuk yang sudah kamu ubah. Jadwal kerja yang kamu isi memakai jenis shift contoh dan centang di kebiasaan contoh ikut terhapus. Cerita dan transaksi yang kamu tulis sendiri tetap ada.</p>
+        <div className="flex gap-3"><Btn tone="danger" onClick={async () => { await clearDemo(); setUndemo(false); toast('Data contoh dihapus') }}>Hapus data contoh</Btn><Btn tone="line" onClick={() => setUndemo(false)}>Batal</Btn></div>
+      </Sheet>
       <Sheet open={wipe} onClose={() => setWipe(false)} title="Hapus semua data di perangkat ini?">
-        <p className="mb-5">Semua rencana, jurnal, dan transaksi di perangkat ini hilang permanen. Salinan di Supabase tidak ikut terhapus{waiting ? `, tetapi ${waiting} perubahan belum sempat terkirim ke sana` : ''}.</p>
-        <div className="flex gap-3"><Btn tone="danger" onClick={async () => { await db.delete(); location.href = '/' }}>Hapus permanen</Btn><Btn tone="line" onClick={() => setWipe(false)}>Batal</Btn></div>
+        <p className="mb-5">Semua rencana, jurnal, dan transaksi di perangkat ini hilang permanen, termasuk draf yang belum disimpan. {supabase && last ? `Kamu juga keluar dari akun di perangkat ini. Salinan di Supabase tidak ikut terhapus${waiting ? `, tetapi ${waiting} perubahan belum sempat terkirim ke sana` : ''}.` : 'Tidak ada salinan di tempat lain, jadi unduh cadangannya dulu kalau masih perlu.'}</p>
+        <div className="flex gap-3"><Btn tone="danger" onClick={async () => { await clearDraft(); await supabase?.auth.signOut({ scope: 'local' }).catch(() => {}); await db.delete(); location.href = '/' }}>Hapus permanen</Btn><Btn tone="line" onClick={() => setWipe(false)}>Batal</Btn></div>
       </Sheet>
     </Page>
   )

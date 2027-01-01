@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { add, all, between, getSettings, patch, remove, restore } from '@/lib/db'
-import { moveBlock, setStatus, taskOf, unanswered } from '@/lib/blocks'
-import { addDays, dayName, dur, fromTimeInput, hm, longDate, nowMin, range, shortDate, today as getToday, toTimeInput, weekStart } from '@/lib/dates'
+import { keepDay, moveBlock, setStatus, taskOf, unanswered } from '@/lib/blocks'
+import { report as moneyReport } from '@/lib/finance'
+import { addDays, DAY, dayName, dur, fromTimeInput, hm, longDate, nowMin, range, shortDate, today as getToday, toTimeInput, weekStart } from '@/lib/dates'
 import { prayersFor, type Prayer } from '@/lib/prayer'
 import { stitchDay, type StitchResult } from '@/lib/scheduler'
 import { StitchReport } from './plan/StitchReport'
@@ -37,7 +38,8 @@ export default function Today() {
   const prayers = useMemo(() => (settings ? prayersFor(date, settings) : []), [date, settings])
   if (!week || !settings || !tasks) return null
 
-  const open = unanswered(blocks, clock.d, clock.m)
+  // Shift malam dan tidur semalam tercatat di kemarin, tetapi baru selesai hari ini: tanyakan di sini juga.
+  const open = unanswered([...(isToday ? yesterday.filter((b) => b.end_min > DAY) : []), ...blocks], clock.d, clock.m)
   const real = blocks.filter((b) => b.kind !== 'commute' && b.status !== 'moved')
   const lived = real.filter((b) => b.status === 'done' || b.status === 'unplanned').length
   const next = isToday ? blocks.filter((b) => b.status === 'planned' && b.start_min > clock.m).sort((a, b) => a.start_min - b.start_min)[0] : undefined
@@ -70,7 +72,7 @@ export default function Today() {
         <h1 className="text-[2rem] leading-none">{longDate(date)}</h1>
         <p className="mt-2 text-ink2">
           {shift ? `${shift.title}, ${hm(shift.start_min)} sampai ${hm(shift.end_min)}. ` : ''}
-          {real.length ? `${lived} dari ${real.length} sudah dijalani.` : 'Kain hari ini masih polos.'}
+          {real.length ? `${lived} dari ${real.length} sudah dijalani.` : `Kain hari ${isToday ? 'ini' : 'itu'} masih polos.`}
           {next ? ` Berikutnya ${next.title} pukul ${hm(next.start_min)}.` : ''}
         </p>
       </header>
@@ -103,7 +105,7 @@ export default function Today() {
             </section>
           )}
           <div className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1">
-            <Btn tone="line" disabled={busy} onClick={stitch}>Susun hari ini</Btn>
+            {date >= clock.d && <Btn tone="line" disabled={busy} onClick={stitch}>{isToday ? 'Susun hari ini' : 'Susun hari itu'}</Btn>}
             {isToday && start > 0 && <Btn tone="text" onClick={() => setWhole(true)}>Lihat sejak 00.00</Btn>}
             {isToday && whole && <Btn tone="text" onClick={() => setWhole(false)}>Mulai dari sekarang</Btn>}
           </div>
@@ -139,7 +141,7 @@ function Glance({ date }: { date: string }) {
     const [tx, learn, health, entries, ms, s] = await Promise.all([between('transactions', date, date), between('learning', date, date), between('health', date, date), between('entries', date, date), all('milestones'), getSettings()])
     const ok = <R extends { verification: string }>(r: R) => r.verification === 'verified'
     return {
-      out: tx.filter((t) => ok(t) && t.kind === 'expense' && t.currency === s.base_currency).reduce((n, t) => n + t.amount, 0), cur: s.base_currency,
+      out: moneyReport(tx, date, date).currencies.filter((c) => c.expense).map((c) => money(c.expense, c.currency)).join(' dan ') || money(0, s.base_currency),
       learn: learn.filter(ok).reduce((n, l) => n + l.duration_min, 0), move: health.filter((h) => ok(h) && h.kind === 'workout').reduce((n, h) => n + (h.duration_min ?? 0), 0),
       entries: entries.length, next: ms.filter((m) => !m.done_at && m.target_date >= date).sort((a, b) => a.target_date.localeCompare(b.target_date)).slice(0, 3),
     }
@@ -147,7 +149,7 @@ function Glance({ date }: { date: string }) {
   if (!g) return null
   const row = (to: string, d: DomainId, label: string, v: string) => <li><Link to={to} className="flex items-center gap-3 border-b border-line py-2.5"><Scrap d={d} /><span className="flex-1">{label}</span><span className="font-bold">{v}</span></Link></li>
   return <>
-    <Section title="Sekilas"><ul>{row('/progres', 'knowledge', 'Belajar', g.learn ? dur(g.learn) : 'belum')}{row('/progres', 'health', 'Gerak badan', g.move ? dur(g.move) : 'belum')}{row('/uang', 'finance', 'Uang keluar', money(g.out, g.cur))}{row('/jurnal', 'creation', 'Cerita', g.entries ? `${g.entries} catatan` : 'belum')}</ul></Section>
+    <Section title="Sekilas"><ul>{row('/progres', 'knowledge', 'Belajar', g.learn ? dur(g.learn) : 'belum')}{row('/progres', 'health', 'Gerak badan', g.move ? dur(g.move) : 'belum')}{row('/uang', 'finance', 'Uang keluar', g.out)}{row('/jurnal', 'creation', 'Cerita', g.entries ? `${g.entries} catatan` : 'belum')}</ul></Section>
     {g.next.length > 0 && <Section title="Tonggak berikutnya"><ul>{g.next.map((m) => <li key={m.id} className="flex justify-between gap-3 py-1.5"><span>{m.title}</span><span className="shrink-0 text-ink2">{shortDate(m.target_date)}</span></li>)}</ul></Section>}
   </>
 }
@@ -158,7 +160,7 @@ function BlockSheet({ block: b, onClose, onMark }: { block: ScheduleBlock | null
   const [d, setD] = useState(b?.date ?? ''), [t, setT] = useState(b ? toTimeInput(b.start_min) : ''), [e, setE] = useState(b ? toTimeInput(b.end_min) : '')
   const task = useLiveQuery(async () => (b ? (await taskOf(b)) ?? null : null), [b?.id])
   if (!b) return null
-  const saveTime = async () => { const s = fromTimeInput(t); let x = fromTimeInput(e); if (x <= s) x += 1440; await patch('blocks', b.id, { start_min: s, end_min: x, locked: true }); toast('Waktu disimpan', () => void patch('blocks', b.id, { start_min: b.start_min, end_min: b.end_min, locked: b.locked })); onClose() }
+  const saveTime = async () => { const s = keepDay(b, fromTimeInput(t)); let x = fromTimeInput(e); while (x <= s) x += DAY; await patch('blocks', b.id, { start_min: s, end_min: x, locked: true }); toast('Waktu disimpan', () => void patch('blocks', b.id, { start_min: b.start_min, end_min: b.end_min, locked: b.locked })); onClose() }
   return (
     <Sheet open onClose={onClose} title={b.title}>
       <p className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-1"><DomainTag d={b.domain} /><span>{hm(b.start_min)} sampai {hm(b.end_min)}, {dur(b.end_min - b.start_min)}</span><span className="text-ink2">{STATUS_LABEL[b.status]}{b.moved_to_date ? ` ke ${shortDate(b.moved_to_date)}` : ''}</span></p>
@@ -172,7 +174,7 @@ function BlockSheet({ block: b, onClose, onMark }: { block: ScheduleBlock | null
       {moving && <Field label="Pindah ke tanggal" type="date" value={d} onChange={(ev) => setD(ev.target.value)} />}
       <div className="grid grid-cols-2 gap-4"><Field label="Mulai" type="time" value={t} onChange={(ev) => setT(ev.target.value)} />{!moving && <Field label="Selesai" type="time" value={e} onChange={(ev) => setE(ev.target.value)} />}</div>
       <div className="flex justify-between gap-3">
-        {moving ? <Btn disabled={!d} onClick={async () => { const undo = await moveBlock(b, d, fromTimeInput(t)); toast(`${b.title} dipindah ke ${shortDate(d)}`, () => void undo()); onClose() }}>Pindahkan</Btn> : <Btn tone="line" onClick={saveTime}>Simpan waktu</Btn>}
+        {moving ? <Btn disabled={!d} onClick={async () => { const undo = await moveBlock(b, d, keepDay(b, fromTimeInput(t))); toast(`${b.title} dipindah ke ${shortDate(d)}`, () => void undo()); onClose() }}>Pindahkan</Btn> : <Btn tone="line" onClick={saveTime}>Simpan waktu</Btn>}
         <Btn tone="text" className="text-hanko" onClick={async () => { await remove('blocks', b.id); toast(`${b.title} dihapus`, () => void restore('blocks', b.id)); onClose() }}>Hapus</Btn>
       </div>
     </Sheet>

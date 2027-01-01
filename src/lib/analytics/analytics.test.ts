@@ -81,3 +81,11 @@ it('ringkasan hanya menyebut yang ada', () => {
   expect(factSummary(empty)).toBe('')
   expect(factSummary({ ...empty, learn: learning([learn('2026-05-04', 90)], week) })).toBe('Belajar 1 dari 7 hari, total 1 jam 30 mnt.')
 })
+
+describe('lewat tengah malam', () => {
+  it('shift malam yang masih berjalan belum dianggap belum dijawab', () => {
+    const b = [blk({ date: '2026-05-04', start_min: 1020, end_min: 1980, kind: 'shift', status: 'planned' })]
+    expect(plannedVsLived(b, ['2026-05-04', '2026-05-05'], '2026-05-05', 120).unanswered).toBe(0)
+    expect(plannedVsLived(b, ['2026-05-04', '2026-05-05'], '2026-05-05', 541).unanswered).toBe(1)
+  })
+})

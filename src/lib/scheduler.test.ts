@@ -5,7 +5,7 @@ import { acceptProposal, CAP_DAY_OFF, CAP_SHIFT_DAY, DAY_SLEEP, planDay, propose
 import { add, all, between, db, DEFAULT_SETTINGS, remove } from './db'
 import { addDays } from './dates'
 import { prayersFor } from './prayer'
-import { moveBlock, setStatus } from './blocks'
+import { keepDay, moveBlock, setStatus, unanswered } from './blocks'
 
 const base = { created_at: '2027-01-01T00:00:00Z', updated_at: '', deleted_at: null, is_demo: false }
 const A: DayShift = { id: 'wa', label: 'Shift pagi', start_min: 420, end_min: 960, commute_min: 20, is_demo: false }
@@ -161,5 +161,16 @@ describe('stitchDay', () => {
     expect(p.date).toBe('2027-01-04'); expect(p.start_min).toBeGreaterThanOrEqual(720); expect((await all('blocks')).length).toBe(n)
     const undo = await acceptProposal(p); expect(await proposeReschedule()).toEqual([])
     await undo(); expect(await proposeReschedule()).toHaveLength(1)
+  })
+})
+
+describe('blok yang melewati tengah malam', () => {
+  it('ditanyakan setelah benar-benar selesai', () => {
+    const b = block({ date: '2027-01-04', start_min: 1020, end_min: 1980, kind: 'shift' })
+    expect(unanswered([b], '2027-01-05', 539)).toEqual([]); expect(unanswered([b], '2027-01-05', 540)).toEqual([b]); expect(unanswered([b], '2027-01-07', 0)).toEqual([b])
+  })
+  it('tidur pukul 00.30 tetap di malam yang sama saat jamnya disimpan', () => {
+    expect(keepDay({ kind: 'sleep', start_min: 1470 }, 30)).toBe(1470); expect(keepDay({ kind: 'sleep', start_min: 1380 }, 45)).toBe(1485); expect(keepDay({ kind: 'sleep', start_min: 1470 }, 1400)).toBe(1400)
+    expect(keepDay({ kind: 'sleep', start_min: 580 }, 600)).toBe(600); expect(keepDay({ kind: 'event', start_min: 600 }, 30)).toBe(30)
   })
 })

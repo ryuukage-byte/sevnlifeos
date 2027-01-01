@@ -17,7 +17,11 @@ export default defineConfig({
         theme_color: '#2B3A55', background_color: '#DFE8EA', display: 'standalone',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg}'], maximumFileSizeToCacheInBytes: 4_000_000 },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg}'], maximumFileSizeToCacheInBytes: 4_000_000,
+        // Potongan fon yang pernah dipakai tetap ada saat luring; semuanya terlalu banyak untuk diunduh di muka.
+        runtimeCaching: [{ urlPattern: /\.woff2?$/, handler: 'CacheFirst', options: { cacheName: 'workbox-fon', expiration: { maxEntries: 400 } } }],
+      },
     }),
   ],
   // Fon Jepang terdiri dari ratusan potongan kecil; jangan disisipkan ke CSS.

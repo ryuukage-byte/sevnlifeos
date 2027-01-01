@@ -1,10 +1,11 @@
 import { askAi } from '../ai'
 import { add, all, between, db, patch, table } from '../db'
+import { nowMin, today } from '../dates'
 import { dedupeKey, findDuplicates } from '../dedupe'
 import type { Currency, DailyEntry, DailyJournal, InsightKind, JournalInsight, LearningSession, HealthLog, Transaction, WritingFeedback } from '../types'
 import { compileInput, compileLocal, type DayData, type Story } from './compile'
 import { correctLocal, notesFromDiff } from './coach'
-import { extractLocal, type Draft } from './extract'
+import { extractLocal, groundMoney, type Draft } from './extract'
 
 type Ins = Omit<JournalInsight, 'currency'> & { currency: Currency | null }
 const live = <R extends { deleted_at: string | null }>(r: R) => !r.deleted_at
@@ -28,7 +29,7 @@ async function read(id: string): Promise<ReadResult> {
     try {
       const r = await askAi('extract', { text })
       // Tanpa kutipan persis, hasil AI dibuang.
-      if (r) { usedAi = true; drafts = r.insights.filter((i) => text.includes(i.evidence)) }
+      if (r) { usedAi = true; drafts = r.insights.filter((i) => text.includes(i.evidence)).map(groundMoney) }
     } catch (x) { aiFailed = (x as Error).message || 'AI tidak menjawab' }
     try {
       const r = aiFailed ? null : await askAi('correct', { text })
@@ -131,7 +132,7 @@ export const unreject = (id: string) => patch('insights', id, { verification: 'p
 export async function dayData(date: string): Promise<DayData> {
   const [entries, insights, blocks] = await Promise.all([between('entries', date, date), between('insights', date, date), between('blocks', date, date)])
   const feedback = (await table('feedback').where('entry_id').anyOf(entries.map((e) => e.id)).toArray()).filter(live)
-  return { date, entries, insights, blocks, feedback }
+  return { date, entries, insights, blocks, feedback, asOf: { today: today(), min: nowMin() } }
 }
 /** Bila ada lebih dari satu (dua perangkat), yang terakhir diubah yang dipakai. */
 export const pickJournal = (rows: DailyJournal[]) => [...rows].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0] as DailyJournal | undefined
@@ -156,4 +157,6 @@ export async function compileDay(date: string, force = false): Promise<CompileRe
     return { status: 'done', aiFailed, undo: () => patch('journals', cur.id, { narrative, key_events, reflections, open_questions, engine: cur.engine, edited, approved_at }) }
   })
 }
-export const everything = async () => { const [entries, journals, insights] = await Promise.all([all('entries'), all('journals'), all('insights')]); return { entries, journals, insights } }
+/** Hasil baca dari catatan yang sudah dihapus tidak ditawarkan dan tidak dihitung lagi. */
+export const ofEntries = (insights: JournalInsight[], entries: DailyEntry[]) => { const ids = new Set(entries.map((e) => e.id)); return insights.filter((i) => ids.has(i.entry_id)) }
+export const everything = async () => { const [entries, journals, insights] = await Promise.all([all('entries'), all('journals'), all('insights')]); return { entries, journals, insights: ofEntries(insights, entries) } }

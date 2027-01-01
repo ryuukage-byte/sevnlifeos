@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Receipt, Transaction } from '@/lib/types'
 import { table } from '@/lib/db'
@@ -7,6 +7,7 @@ import { parseAmount } from '@/lib/finance'
 import { deleteTx, pairOf, setVerification, type ItemDraft } from '@/lib/finance/store'
 import { Btn, Field, OriginText, Sheet, useToast } from '@/ui'
 import type { MoneyData } from './bits'
+import { usePreview } from '../journal/Attachment'
 import { DoubleAsk, ItemsEditor, startValue, TxFields, useSave, type FormValue } from './TxForm'
 
 export type TxTarget = { tx?: Transaction; kind?: Transaction['kind'] }
@@ -45,9 +46,8 @@ export function TxSheet({ target: { tx, kind }, m, onClose }: { target: TxTarget
     </Sheet>
   )
 }
-/** Foto struk dari perangkat ini. Di perangkat lain blob-nya belum tentu ada. */
+/** Foto struk: dari perangkat ini bila ada, kalau tidak dari bucket privat. */
 export function Photo({ r }: { r: Receipt }) {
-  const [url, setUrl] = useState('')
-  useEffect(() => { if (!(r.blob instanceof Blob)) return; const u = URL.createObjectURL(r.blob); setUrl(u); return () => URL.revokeObjectURL(u) }, [r.blob])
-  return url ? <a href={url} target="_blank" rel="noreferrer" className="block"><img src={url} alt={`Struk ${r.merchant}`} className="max-h-56 w-full bg-pale object-contain" /><span className="text-[13px] text-ink2 underline">Buka ukuran penuh</span></a> : <p className="text-[14px] text-ink2">Foto struk ini tersimpan di perangkat lain.</p>
+  const url = usePreview(r.blob ?? null, r.storage_path)
+  return url ? <a href={url} target="_blank" rel="noreferrer" className="block"><img src={url} alt={`Struk ${r.merchant}`} className="max-h-56 w-full bg-pale object-contain" /><span className="text-[13px] text-ink2 underline">Buka ukuran penuh</span></a> : <p className="text-[14px] text-ink2">Foto struk ini belum terunduh dari perangkat lain.</p>
 }

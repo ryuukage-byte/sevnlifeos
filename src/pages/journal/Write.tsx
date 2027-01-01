@@ -64,7 +64,7 @@ export default function Write() {
         await add('entries', { id: d.id, date, at_min: d.time ? fromTimeInput(d.time) : nowMin(), original_text: d.text, input_kind: d.receipt && image ? 'receipt' : d.voice ? 'voice' : image && !d.text.trim() ? 'image' : 'text', tags: [...new Set(d.tags.split(/[,#\n]/).map((t) => t.trim()).filter(Boolean))], status: 'saved' })
         for (const f of files) await add('attachments', { id: f.id, entry_id: d.id, name: f.name, mime: f.blob.type || 'application/octet-stream', size: f.blob.size, blob: f.blob, storage_path: null })
       })
-      clearDraft()
+      void clearDraft()
       void processEntry(d.id).catch(() => undefined)
       toast('Ceritamu tersimpan'); nav(`/jurnal/${date}`)
     } catch (e) { saving.current = false; toast(`Belum tersimpan: ${(e as Error).message}. Tulisanmu masih di sini.`) }

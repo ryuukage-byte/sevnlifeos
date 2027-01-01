@@ -34,7 +34,9 @@ export async function saveExchange(d: TxDraft, received: number, toCurrency: Cur
 }
 export async function pairOf(t: Transaction): Promise<Transaction | undefined> {
   if (t.kind !== 'transfer' || (t.account_id && t.to_account_id)) return
-  return (await table('transactions').where('date').equals(t.date).toArray()).find((x) => x.id !== t.id && x.kind === 'transfer' && x.created_at === t.created_at && !x.deleted_at)
+  // Server menulis waktu yang sama dengan bentuk lain (+00:00, bukan Z), jadi yang dibandingkan nilainya. Arahnya harus berlawanan.
+  const at = Date.parse(t.created_at), other = (x: Transaction) => (t.account_id ? !x.account_id && !!x.to_account_id : !!x.account_id && !x.to_account_id)
+  return (await table('transactions').where('date').equals(t.date).toArray()).find((x) => x.id !== t.id && x.kind === 'transfer' && Date.parse(x.created_at) === at && other(x) && !x.deleted_at)
 }
 /** Hapus (lunak) beserta pasangannya. Mengembalikan fungsi untuk mengurungkan. */
 export async function deleteTx(t: Transaction) {

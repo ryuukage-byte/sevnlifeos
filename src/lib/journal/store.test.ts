@@ -4,7 +4,8 @@ const ask = vi.hoisted(() => ({ fn: vi.fn(async (..._a: unknown[]): Promise<unkn
 vi.mock('../ai', () => ({ askAi: ask.fn }))
 import { add, all, db, patch, table } from '../db'
 import { dedupeKey } from '../dedupe'
-import { approve, compileDay, journalOf, processEntry, reject, unapprove, type MoneyChoice } from './store'
+import { openQuestions } from './compile'
+import { approve, compileDay, everything, journalOf, processEntry, reject, unapprove, type MoneyChoice } from './store'
 import { join, sensitive, snapshot, token } from './share'
 
 const D = '2027-01-01'
@@ -75,4 +76,16 @@ describe('berbagi', () => {
   })
   it('peringatan', () => { expect(sensitive('Bareng Tanaka-san dan 山田さん').map((x) => x.label)).toEqual(['nama orang']); expect(sensitive('Kerja di 株式会社ABC').map((x) => x.label)).toContain('tempat kerja'); expect(sensitive('Aku jalan di taman.')).toEqual([]) })
   it('token', () => { const t = token(); expect(t).toMatch(/^[\w-]{43}$/); expect(token()).not.toBe(t) })
+})
+
+describe('catatan dihapus dan rencana yang belum lewat', () => {
+  it('hasil baca dari catatan yang dihapus tidak menunggu selamanya', async () => {
+    const { e } = await read('Beli teh 380 yen.'); expect((await everything()).insights).toHaveLength(1)
+    await patch('entries', e.id, { deleted_at: new Date().toISOString() }); expect((await everything()).insights).toEqual([])
+  })
+  it('rencana nanti sore tidak ditanyakan sebagai sudah terjadi', async () => {
+    const b = await add('blocks', { date: D, start_min: 1020, end_min: 1080, title: 'Rapat', domain: 'career', kind: 'event', status: 'planned', source_id: null, locked: true, moved_to_date: null, note: '' })
+    const d = { date: D, entries: [], feedback: [], insights: [], blocks: [b] }
+    expect(openQuestions({ ...d, asOf: { today: D, min: 600 } })).toEqual([]); expect(openQuestions({ ...d, asOf: { today: D, min: 1080 } })).toHaveLength(1)
+  })
 })

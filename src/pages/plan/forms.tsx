@@ -88,7 +88,7 @@ export function TaskSheet({ seed: t, onClose }: FormProps<Task>) {
   const save = async () => {
     const [kind, id] = f.parent.split(':'), project = lists?.projects.find((p) => p.id === id), ms = lists?.milestones.find((m) => m.id === id)
     const row = { title: f.title.trim(), domain: f.domain, duration_min: mins, priority: Number(f.priority) as Task['priority'], energy: f.energy as Task['energy'], earliest_date: f.earliest || null, due_date: f.due || null,
-      project_id: kind === 'project' ? id : null, milestone_id: kind === 'milestone' ? id : null, goal_id: kind === 'goal' ? id : (project?.goal_id ?? ms?.goal_id ?? null) }
+      project_id: kind === 'project' ? id : null, milestone_id: kind === 'milestone' ? id : null, goal_id: kind === 'goal' ? id : project || ms ? (project?.goal_id ?? ms?.goal_id ?? null) : kind ? (t.goal_id ?? null) : null }
     if (t.id) await patch('tasks', t.id, row); else await add('tasks', { ...row, status: 'open', done_at: null })
     toast(t.id ? 'Tugas disimpan' : `${row.title} masuk daftar tugas`); onClose()
   }

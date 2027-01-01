@@ -3,6 +3,7 @@
  * Aturan: hanya 'verified' yang dihitung; `null` berarti "belum cukup data", bukan nol.
  */
 import { addDays, diffDays, fullDate, iso, monthEnd, monthName, monthOf, parse, range, shortDate, weekday, weekStart } from '../dates'
+import { hasEnded } from '../blocks'
 import { DOMAIN_IDS } from '../domains'
 import type { DailyEntry, DailyJournal, DomainId, Habit, HabitLog, HealthLog, IntegrationEvent, JournalInsight, LearningSession, LifeGoal, Milestone, ScheduleBlock, Transaction } from '../types'
 
@@ -35,7 +36,7 @@ export interface PlanUse { domains: DomainUse[]; done: number; missed: number; m
 /** Tidur dan perjalanan tidak masuk; tidur punya hitungannya sendiri. Salat dicatat saat dijalani tanpa direncanakan dulu, jadi dihitung terpisah supaya tidak menaikkan persentase. Blok yang dipindah dihitung sekali, di tempat barunya. */
 export function plannedVsLived(blocks: ScheduleBlock[], days: string[], today: string, nowMin: number): PlanUse {
   const mine = within(blocks, days)
-  const past = mine.filter((b) => b.kind !== 'sleep' && b.kind !== 'prayer' && b.kind !== 'commute' && (b.status !== 'planned' || b.date < today || b.end_min <= nowMin))
+  const past = mine.filter((b) => b.kind !== 'sleep' && b.kind !== 'prayer' && b.kind !== 'commute' && (b.status !== 'planned' || hasEnded(b, today, nowMin)))
   const by = (s: ScheduleBlock['status']) => past.filter((b) => b.status === s)
   const mins = (rows: ScheduleBlock[], d: DomainId) => sum(rows.filter((b) => b.domain === d && b.kind !== 'shift').map((b) => b.end_min - b.start_min))
   const done = by('done'), missed = by('missed'), open = by('planned'), extra = by('unplanned'), answered = done.length + missed.length

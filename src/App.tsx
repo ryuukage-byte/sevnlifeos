@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { getSettings } from './lib/db'
+import { db, getSettings } from './lib/db'
 import { syncNow } from './lib/sync'
 import { supabase } from './lib/supabase'
 import { applyReceived } from './lib/integrations/engine'
@@ -19,6 +19,9 @@ export default function App() {
   const { pathname } = useLocation()
   useEffect(() => { setMore(false); window.scrollTo(0, 0) }, [pathname])
   useEffect(() => { const t = settings?.theme; if (!t) return; if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t }, [settings?.theme])
+  // Satu-satunya salinan mungkin ada di sini: minta peramban tidak membuangnya saat ruang menipis.
+  const used = useLiveQuery(() => db.outbox.limit(1).count())
+  useEffect(() => { if (used) void navigator.storage?.persisted?.().then((ok) => ok || navigator.storage.persist()).catch(() => {}) }, [used])
   useEffect(() => {
     if (!supabase) return
     const go = () => { if (navigator.onLine && document.visibilityState === 'visible') void syncNow().then(() => applyReceived()).catch(() => {}) }
